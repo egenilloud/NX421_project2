@@ -5,7 +5,6 @@ import numpy as np
 
 from src.config import DB1_DIR, DB8_DIR
 
-
 def load_mat_data(path):
     """Load a .mat file as {variable_name: np.ndarray}"""
     raw = loadmat(path)
