@@ -2,8 +2,9 @@ from pathlib import Path
 
 from scipy.io import loadmat
 import numpy as np
+import zipfile
 
-from src.config import DB1_DIR, DB8_DIR
+from src.config import DB1_DIR, DB8_DIR, DOWNLOAD_DIR
 
 def load_mat_data(path):
     """Load a .mat file as {variable_name: np.ndarray}"""
@@ -40,5 +41,15 @@ def load_db1_session(path):
     rerepetition = d["rerepetition"]
     
     return subject, exercise, stimulus, emg, glove, restimulus, repetition, rerepetition
+
+
+def unzip(zip_dir, data_dir):
+    data_dir.mkdir(exist_ok=True)
+
+    for zip_path in sorted(zip_dir.glob("*.zip")):
+        with zipfile.ZipFile(zip_path, "r") as archive:
+            archive.extractall(data_dir)
+
+        print(f"Extracted {zip_path.name}")
 
     

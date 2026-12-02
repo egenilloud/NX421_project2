@@ -1,87 +1,98 @@
 import numpy as np
 from scipy.ndimage import convolve1d
 
+import numpy as np
+import pandas as pd
+from scipy.ndimage import convolve1d
+
 
 def preprocess_emg(
     emg,
     stimulus,
     repetition,
-    mov_mean_length=25
+    mov_mean_length=25,
+    fs=100
 ):
-    """
-    Preprocess NinaPro DB1 EMG signals.
-
-    - Segment the signal into movement trials.
-    - Exclude resting periods.
-    - Compute the EMG envelope using a moving average.
-
-    Parameters
-    ----------
-    emg : np.ndarray
-        EMG signals (n_samples, n_channels).
-    stimulus : np.ndarray
-        Corrected movement labels (restimulus).
-    repetition : np.ndarray
-        Corrected repetition labels (rerepetition).
-    mov_mean_length : int
-        Moving average window length in samples.
-
-    Returns
-    -------
-    emg_windows : list
-        Segmented EMG trials before smoothing.
-    emg_envelopes : list
-        Segmented EMG trials after smoothing.
-    """
-
+    emg = np.asarray(emg, dtype=float)
     stimulus = np.asarray(stimulus).ravel()
     repetition = np.asarray(repetition).ravel()
 
-    n_stimuli = 12
-    n_repetitions = 10
+    if not len(emg) == len(stimulus) == len(repetition):
+        raise ValueError("Inconsistent input lengths")
 
-    mov_mean_weights = (
-        np.ones(mov_mean_length) / mov_mean_length
-    )
+    weights = np.ones(mov_mean_length) / mov_mean_length
 
-    emg_windows = [
-        [None for r in range(n_repetitions)]
-        for s in range(n_stimuli)
-    ]
+    # Recording-level quality control
+    faulty_channels = np.where(
+        np.ptp(emg, axis=0) == 0
+    )[0] + 1
 
-    emg_envelopes = [
-        [None for r in range(n_repetitions)]
-        for s in range(n_stimuli)
-    ]
+    emg_windows = []
+    emg_envelopes = []
+    qc_rows = []
 
-    for s in range(n_stimuli):
-        for r in range(n_repetitions):
+    for s in range(1, 13):
 
-            idx = np.logical_and(
-                stimulus == s + 1,
-                repetition == r + 1
+        movement_trials = []
+        movement_envelopes = []
+
+        for r in range(1, 11):
+
+            idx = np.flatnonzero(
+                (stimulus == s) &
+                (repetition == r)
             )
 
             trial = emg[idx, :]
+            reason = None
 
+            # Automatic trial rejection
             if len(trial) == 0:
-                raise ValueError(
-                    f"Missing trial: movement {s+1}, "
-                    f"repetition {r+1}"
+                reason = "Missing trial"
+
+            elif not np.isfinite(trial).all():
+                reason = "Non-finite values"
+
+            elif np.any(np.diff(idx) != 1):
+                reason = "Non-contiguous trial"
+
+            elif len(trial) < mov_mean_length:
+                reason = "Trial too short"
+
+            # Keep or reject trial
+            if reason is None:
+
+                envelope = convolve1d(
+                    trial, weights, axis=0
                 )
 
-            if not np.isfinite(trial).all():
-                raise ValueError(
-                    f"Invalid values: movement {s+1}, "
-                    f"repetition {r+1}"
-                )
+                movement_trials.append(trial)
+                movement_envelopes.append(envelope)
 
-            emg_windows[s][r] = trial
+            else:
+                movement_trials.append(None)
+                movement_envelopes.append(None)
 
-            emg_envelopes[s][r] = convolve1d(
-                trial,
-                mov_mean_weights,
-                axis=0
-            )
+            # Store trial-level QC results
+            qc_rows.append({
+                "movement": s,
+                "repetition": r,
+                "duration": len(trial) / fs,
+                "rejected": reason is not None,
+                "reason": reason
+            })
 
-    return emg_windows, emg_envelopes
+        emg_windows.append(movement_trials)
+        emg_envelopes.append(movement_envelopes)
+
+    trial_qc = pd.DataFrame(qc_rows)
+
+    qc_summary = {
+        "total_trials": len(trial_qc),
+        "retained_trials": int((~trial_qc["rejected"]).sum()),
+        "rejected_trials": int(trial_qc["rejected"].sum()),
+        "faulty_channels": faulty_channels.tolist(),
+        "trial_details": trial_qc
+    }
+
+    return emg_windows, emg_envelopes, qc_summary
