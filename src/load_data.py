@@ -42,4 +42,11 @@ def load_db1_session(path):
     
     return subject, exercise, stimulus, emg, glove, restimulus, repetition, rerepetition
 
-    
+def unzip(zip_dir, data_dir):
+    data_dir.mkdir(exist_ok=True)
+
+    for zip_path in sorted(zip_dir.glob("*.zip")):
+        with zipfile.ZipFile(zip_path, "r") as archive:
+            archive.extractall(data_dir)
+
+        print(f"Extracted {zip_path.name}")
