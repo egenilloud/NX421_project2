@@ -1,4 +1,3 @@
-
 import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
@@ -13,22 +12,22 @@ from sklearn.metrics import (
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-#model evaluation with different metrics for multiclass classification
+# Model evaluation with different metrics for multiclass classification
 def evaluate_model(model, X_test, y_test, model_name="Model"):
     """
-    Évalue un modèle de classification multiclasse.
+    Evaluates a multiclass classification model.
 
     Parameters
     ----------
-    model : modèle sklearn entraîné
-    X_test : données de test
-    y_test : vraies classes
-    model_name : nom du modèle
+    model : trained sklearn model
+    X_test : test data
+    y_test : true classes
+    model_name : name of the model
 
     Returns
     -------
-    metrics : dictionnaire des métriques
-    y_pred : prédictions du modèle
+    metrics : dictionary of metrics
+    y_pred : model predictions
     """
 
     y_pred = model.predict(X_test)
@@ -60,13 +59,13 @@ def evaluate_model(model, X_test, y_test, model_name="Model"):
     print(f"\n===== {model_name} =====")
     display(pd.DataFrame([metrics]).set_index("Model").round(3))
 
-    print("\nClassification Report :")
+    print("\nClassification Report:")
     print(classification_report(y_test, y_pred, zero_division=0))
 
     return metrics, y_pred
 
 
-#confusion matrix for multiclass classification
+# Confusion matrix for multiclass classification
 def plot_confusion_matrix(
     y_test,
     y_pred,
@@ -95,16 +94,17 @@ def plot_confusion_matrix(
         yticklabels=classes
     )
 
-    plt.xlabel("Classe prédite")
-    plt.ylabel("Classe réelle")
+    plt.xlabel("Predicted class")
+    plt.ylabel("True class")
 
-    title = "Matrice de confusion normalisée" if normalize else "Matrice de confusion"
+    title = "Normalized confusion matrix" if normalize else "Confusion matrix"
     plt.title(f"{title} - {model_name}")
 
     plt.tight_layout()
     plt.show()
 
-#feature importance for tree-based models
+
+# Feature importance (permutation-based, works with any model)
 
 from sklearn.inspection import permutation_importance
 
@@ -128,7 +128,7 @@ def plot_feature_importance(
     )
 
     results = pd.DataFrame({
-        "Variable": X_test.columns,
+        "Feature": X_test.columns,
         "Importance": importance.importances_mean,
         "Std": importance.importances_std
     }).sort_values("Importance", ascending=True)
@@ -136,19 +136,20 @@ def plot_feature_importance(
     plt.figure(figsize=(10, 7))
 
     plt.barh(
-        results["Variable"],
+        results["Feature"],
         results["Importance"],
         xerr=results["Std"]
     )
 
-    plt.xlabel("Diminution du F1 Macro")
-    plt.title(f"Importance des variables - {model_name}")
+    plt.xlabel("Decrease in Macro F1")
+    plt.title(f"Feature importance - {model_name}")
     plt.tight_layout()
     plt.show()
 
     return results
 
-# performance by class
+
+# Performance by class
 def plot_classification_metrics(y_test, y_pred, model, model_name="Model"):
 
     classes = model.classes_
@@ -161,11 +162,11 @@ def plot_classification_metrics(y_test, y_pred, model, model_name="Model"):
     )
 
     results = pd.DataFrame({
-        "Classe": classes,
+        "Class": classes,
         "Precision": precision,
         "Recall": recall,
         "F1-score": f1
-    }).set_index("Classe")
+    }).set_index("Class")
 
     results.plot(
         kind="bar",
@@ -174,9 +175,9 @@ def plot_classification_metrics(y_test, y_pred, model, model_name="Model"):
         width=0.8
     )
 
-    plt.title(f"Performances par classe - {model_name}")
+    plt.title(f"Performance by class - {model_name}")
     plt.ylabel("Score")
-    plt.xlabel("Classe")
+    plt.xlabel("Class")
     plt.xticks(rotation=45)
     plt.grid(axis="y", alpha=0.3)
     plt.legend(loc="lower right")
@@ -186,7 +187,7 @@ def plot_classification_metrics(y_test, y_pred, model, model_name="Model"):
     return results
 
 
-#model comparison
+# Model comparison
 def compare_models(models, X_test, y_test, plot=True):
 
     results = []
@@ -215,13 +216,13 @@ def compare_models(models, X_test, y_test, plot=True):
 
     comparison = pd.DataFrame(results).set_index("Model")
 
-    # Affichage du tableau
+    # Display the table
     display(comparison.round(3).style.highlight_max(
         axis=0,
         color="lightgreen"
     ))
 
-    # Graphique comparatif
+    # Comparison chart
     if plot:
 
         metrics_to_plot = [
@@ -238,9 +239,9 @@ def compare_models(models, X_test, y_test, plot=True):
             width=0.8
         )
 
-        plt.title("Comparaison des performances des modèles")
+        plt.title("Model performance comparison")
         plt.ylabel("Score")
-        plt.xlabel("Modèles")
+        plt.xlabel("Models")
         plt.xticks(rotation=30, ha="right")
         plt.legend(loc="lower right")
         plt.grid(axis="y", alpha=0.3)
@@ -248,5 +249,3 @@ def compare_models(models, X_test, y_test, plot=True):
         plt.show()
 
     return comparison
-
-
